@@ -1,0 +1,1742 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RADIOHEAD — Sonic Architecture & Interactive Graphic Archive</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;0,700;1,400;1,600&family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            serif: ['"Cormorant Garamond"', 'Georgia', 'serif'],
+            sans: ['"Inter"', 'system-ui', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          },
+          colors: {
+            paper: '#F7F6F2',
+            ink: '#141414',
+            bends: '#C83E37',
+            okc: '#2B6CB0',
+            rainbows: '#E05A2B',
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    :root {
+      --bg-primary: #F7F6F2;
+      --bg-secondary: #EFECE6;
+      --text-primary: #141414;
+      --text-muted: #52504B;
+      --border-subtle: rgba(20, 20, 20, 0.12);
+      --accent-current: #141414;
+    }
+
+    html.dark {
+      --bg-primary: #111113;
+      --bg-secondary: #19191D;
+      --text-primary: #F2F0EA;
+      --text-muted: #9E9B93;
+      --border-subtle: rgba(242, 240, 234, 0.14);
+    }
+
+    body {
+      background-color: var(--bg-primary);
+      color: var(--text-primary);
+      transition: background-color 0.6s cubic-bezier(0.22, 1, 0.36, 1), color 0.6s ease;
+      overflow-x: hidden;
+    }
+
+    /* Subtle archival paper grain overlay */
+    .paper-grain {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 40;
+      opacity: 0.045;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+    }
+
+    html.dark .paper-grain {
+      opacity: 0.06;
+    }
+
+    /* Scroll reveal transitions inspired by The Boat (SBS) */
+    .story-reveal {
+      opacity: 0;
+      transform: translateY(32px);
+      transition: opacity 1s cubic-bezier(0.16, 1, 0.3, 1), transform 1s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .story-reveal.in-view {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* Custom subtle scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(120, 120, 120, 0.3);
+      border-radius: 9999px;
+    }
+
+    /* Ink border & editorial glass */
+    .editorial-card {
+      background-color: color-mix(in srgb, var(--bg-primary) 86%, transparent);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border-subtle);
+      transition: all 0.35s ease;
+    }
+
+    .track-card-active {
+      border-color: var(--active-accent, #141414) !important;
+      box-shadow: 0 12px 32px -12px rgba(0, 0, 0, 0.14);
+    }
+
+    @keyframes pulseSlow {
+      0%, 100% { opacity: 0.45; transform: scale(1); }
+      50% { opacity: 0.95; transform: scale(1.06); }
+    }
+    .animate-pulse-slow {
+      animation: pulseSlow 4s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-neutral-800 selection:text-white dark:selection:bg-neutral-200 dark:selection:text-black">
+
+  <!-- Archival Paper Grain -->
+  <div class="paper-grain" aria-hidden="true"></div>
+
+  <!-- Full-Viewport Interactive Ink & Frequency Atmosphere Canvas ("The Boat" SBS vibe) -->
+  <canvas id="atmosphereCanvas" class="fixed inset-0 w-full h-full pointer-events-none z-0"></canvas>
+
+  <!-- Toast Notification Banner (No alert() used) -->
+  <div id="toastContainer" class="fixed bottom-24 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Sticky Editorial Header -->
+  <header class="fixed top-0 left-0 right-0 z-30 border-b border-[var(--border-subtle)] bg-[var(--bg-primary)]/85 backdrop-blur-md transition-colors duration-500">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <!-- Brand / Title -->
+      <a href="#hero" class="flex items-center gap-3 group">
+        <span class="w-2.5 h-2.5 rounded-full bg-[#C83E37] group-hover:scale-125 transition-transform" id="headerDot"></span>
+        <span class="font-mono text-xs sm:text-sm tracking-[0.22em] font-semibold uppercase">RADIOHEAD <span class="opacity-45 hidden sm:inline">// SONIC ARCHIVE</span></span>
+      </a>
+
+      <!-- Chapter Quick-Jump Pills (Desktop) -->
+      <nav class="hidden md:flex items-center gap-1 bg-black/5 dark:bg-white/5 p-1 rounded-full border border-[var(--border-subtle)]">
+        <a href="#chapter-bends" data-nav="bends" class="nav-pill px-3.5 py-1 rounded-full font-mono text-xs transition-all hover:text-[#C83E37]">I. THE BENDS</a>
+        <a href="#chapter-okc" data-nav="okc" class="nav-pill px-3.5 py-1 rounded-full font-mono text-xs transition-all hover:text-[#2B6CB0]">II. OK COMPUTER</a>
+        <a href="#chapter-rainbows" data-nav="rainbows" class="nav-pill px-3.5 py-1 rounded-full font-mono text-xs transition-all hover:text-[#E05A2B]">III. IN RAINBOWS</a>
+      </nav>
+
+      <!-- Controls: Auto-Scroll Story Mode & Light/Dark Toggle -->
+      <div class="flex items-center gap-2">
+        <button id="autoScrollBtn" type="button" title="Toggle Auto-Scroll Graphic Novel Mode"
+          class="flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-mono border border-[var(--border-subtle)] hover:border-current transition-all cursor-pointer">
+          <span id="autoScrollIcon" class="w-2 h-2 rounded-full bg-neutral-400"></span>
+          <span id="autoScrollLabel">AUTO-STORY: OFF</span>
+        </button>
+
+        <button id="themeToggleBtn" type="button" aria-label="Toggle Light or Dark Mode"
+          class="p-2 rounded-full border border-[var(--border-subtle)] hover:border-current transition-all cursor-pointer"
+          title="Switch Light / Dark Paper">
+          <!-- Sun / Moon SVG -->
+          <svg id="sunIcon" class="w-4 h-4 hidden dark:block" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41"></path>
+          </svg>
+          <svg id="moonIcon" class="w-4 h-4 block dark:hidden" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+          </svg>
+        </button>
+      </div>
+    </div>
+    <!-- Reading Progress Hairline -->
+    <div class="h-[2px] w-full bg-transparent">
+      <div id="scrollProgressBar" class="h-full w-0 bg-[#C83E37] transition-all duration-150"></div>
+    </div>
+  </header>
+
+  <!-- Vertical Chapter Progress Rail (SBS "The Boat" Style) -->
+  <aside class="fixed right-4 top-1/2 -translate-y-1/2 z-30 hidden lg:flex flex-col items-end gap-4" aria-label="Chapter progress">
+    <a href="#hero" class="rail-dot group flex items-center gap-2.5" data-rail="hero">
+      <span class="font-mono text-[10px] tracking-widest opacity-0 group-hover:opacity-80 transition-opacity uppercase">Prologue</span>
+      <span class="w-2.5 h-2.5 rounded-full border border-current transition-all"></span>
+    </a>
+    <a href="#chapter-bends" class="rail-dot group flex items-center gap-2.5" data-rail="bends">
+      <span class="font-mono text-[10px] tracking-widest opacity-0 group-hover:opacity-80 transition-opacity text-[#C83E37]">1995 · The Bends</span>
+      <span class="w-2.5 h-2.5 rounded-full border border-[#C83E37] transition-all"></span>
+    </a>
+    <a href="#chapter-okc" class="rail-dot group flex items-center gap-2.5" data-rail="okc">
+      <span class="font-mono text-[10px] tracking-widest opacity-0 group-hover:opacity-80 transition-opacity text-[#2B6CB0]">1997 · OK Computer</span>
+      <span class="w-2.5 h-2.5 rounded-full border border-[#2B6CB0] transition-all"></span>
+    </a>
+    <a href="#chapter-rainbows" class="rail-dot group flex items-center gap-2.5" data-rail="rainbows">
+      <span class="font-mono text-[10px] tracking-widest opacity-0 group-hover:opacity-80 transition-opacity text-[#E05A2B]">2007 · In Rainbows</span>
+      <span class="w-2.5 h-2.5 rounded-full border border-[#E05A2B] transition-all"></span>
+    </a>
+  </aside>
+
+  <!-- MAIN SCROLLYTELLING CONTENT -->
+  <main class="relative z-10 pt-16">
+
+    <!-- PROLOGUE / HERO SECTION -->
+    <section id="hero" data-chapter="hero" data-accent="#141414" class="min-h-[92vh] flex flex-col justify-center max-w-6xl mx-auto px-4 sm:px-8 py-16">
+      <div class="story-reveal max-w-4xl">
+        <div class="inline-flex items-center gap-2.5 px-3 py-1 rounded-full border border-[var(--border-subtle)] mb-6 font-mono text-xs tracking-wider uppercase">
+          <span class="w-1.5 h-1.5 rounded-full bg-[#C83E37]"></span>
+          <span>Interactive Graphic &amp; Sonic Monograph</span>
+        </div>
+
+        <h1 class="font-serif text-5xl sm:text-7xl md:text-8xl font-bold tracking-tight leading-[0.95] mb-8">
+          Anatomy of the <br/>
+          <span class="italic font-normal text-[#C83E37]">Tremor</span>, the <span class="italic font-normal text-[#2B6CB0]">Machine</span>, <br/>
+          &amp; the <span class="italic font-normal text-[#E05A2B]">Spectrum</span>.
+        </h1>
+
+        <p class="font-serif text-xl sm:text-2xl md:text-3xl leading-relaxed opacity-85 max-w-2xl mb-10">
+          An interactive listening study of Radiohead’s three paradigm shifts—from analog catharsis to millennial alienation and polyrhythmic warmth. Scroll through the ink-wash chapters, audition isolated signature stems, and archive high-resolution artwork &amp; WAV audio.
+        </p>
+
+        <div class="flex flex-wrap items-center gap-4">
+          <a href="#chapter-bends" class="px-6 py-3.5 rounded-full bg-[#141414] text-[#F7F6F2] dark:bg-[#F2F0EA] dark:text-[#111113] font-mono text-xs tracking-widest uppercase hover:opacity-90 transition-all shadow-sm">
+            Begin Chapter I ↓
+          </a>
+          <button id="heroAutoStoryBtn" type="button" class="px-6 py-3.5 rounded-full border border-[var(--border-subtle)] hover:border-current font-mono text-xs tracking-widest uppercase transition-all cursor-pointer">
+            Engage Auto-Story Drift
+          </button>
+        </div>
+      </div>
+
+      <!-- Editorial Legend Bar -->
+      <div class="story-reveal mt-16 pt-8 border-t border-[var(--border-subtle)] grid grid-cols-1 sm:grid-cols-3 gap-6 font-mono text-xs">
+        <div>
+          <span class="text-[#C83E37] font-semibold">01 // 1995 — THE BENDS</span>
+          <p class="mt-1 opacity-70 font-sans text-sm">Three-guitar dynamics, tremolo Rhodes swells, and cathartic chromatic tension.</p>
+        </div>
+        <div>
+          <span class="text-[#2B6CB0] font-semibold">02 // 1997 — OK COMPUTER</span>
+          <p class="mt-1 opacity-70 font-sans text-sm">Mellotron choirs, 5/4 against 4/4 interlocking arpeggios, and sub-bass eruptions.</p>
+        </div>
+        <div>
+          <span class="text-[#E05A2B] font-semibold">03 // 2007 — IN RAINBOWS</span>
+          <p class="mt-1 opacity-70 font-sans text-sm">5/4 handclap syncopation, golden-ratio percussion breaks, and warm tape saturation.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- CHAPTER I: THE BENDS (1995)                                           -->
+    <!-- ===================================================================== -->
+    <section id="chapter-bends" data-chapter="bends" data-accent="#C83E37" class="py-20 sm:py-28 border-t border-[var(--border-subtle)]">
+      <div class="max-w-6xl mx-auto px-4 sm:px-8">
+
+        <!-- Chapter Narrative Header -->
+        <div class="story-reveal mb-12">
+          <div class="flex flex-wrap items-center gap-3 font-mono text-xs tracking-widest uppercase text-[#C83E37] mb-3">
+            <span>CHAPTER I</span>
+            <span>•</span>
+            <span>MARCH 13, 1995</span>
+            <span>•</span>
+            <span>PARLOPHONE / CAPITOL</span>
+          </div>
+          <h2 class="font-serif text-4xl sm:text-6xl font-bold tracking-tight mb-4">The Bends</h2>
+          <p class="font-serif italic text-xl sm:text-2xl opacity-80 max-w-3xl">
+            “Where the fragile acoustic confessional collides with three-guitar tectonic distortion—recorded between oxygen masks, resuscitation dummies, and incandescent tube amplifiers.”
+          </p>
+        </div>
+
+        <!-- Album Cover + Export Studio & Sonic Overview Grid -->
+        <div class="story-reveal grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start mb-14">
+          <!-- Left: Procedural High-Res Album Artwork -->
+          <div class="lg:col-span-5 flex flex-col items-center">
+            <div class="w-full max-w-[420px] rounded-2xl overflow-hidden shadow-xl border border-[var(--border-subtle)] bg-[#1A0D0C] relative group">
+              <canvas id="cover-bends" width="900" height="900" class="w-full h-auto block"></canvas>
+              <div class="absolute top-3 right-3 px-2.5 py-1 rounded-full bg-black/60 backdrop-blur-md text-white font-mono text-[10px] tracking-wider">
+                900×900 ARCHIVAL RENDER
+              </div>
+            </div>
+
+            <div class="w-full max-w-[420px] mt-4 flex flex-wrap gap-2.5">
+              <button type="button" onclick="downloadAlbumCover('bends', 'Radiohead-The-Bends-Cover.png')"
+                class="flex-1 py-2.5 px-4 rounded-xl bg-[#C83E37] text-white font-mono text-xs font-medium tracking-wider uppercase hover:brightness-110 transition-all flex items-center justify-center gap-2 cursor-pointer shadow-sm">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+                <span>Download Cover (.PNG)</span>
+              </button>
+              <button type="button" onclick="downloadAlbumPack('bends')"
+                class="py-2.5 px-3.5 rounded-xl border border-[var(--border-subtle)] hover:border-[#C83E37] font-mono text-xs tracking-wider uppercase transition-all cursor-pointer"
+                title="Download Cover PNG + Signature WAV Stem">
+                Full Pack
+              </button>
+            </div>
+          </div>
+
+          <!-- Right: Interactive Song & Special-Part Deconstruction -->
+          <div class="lg:col-span-7 space-y-4">
+            <div class="flex items-center justify-between border-b border-[var(--border-subtle)] pb-3">
+              <span class="font-mono text-xs uppercase tracking-widest opacity-70">Select a Track &amp; Signature Moment</span>
+              <span class="font-mono text-xs text-[#C83E37]">4 SIGNATURE STEMS</span>
+            </div>
+            <div id="tracks-bends" class="space-y-4"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- CHAPTER II: OK COMPUTER (1997)                                        -->
+    <!-- ===================================================================== -->
+    <section id="chapter-okc" data-chapter="okc" data-accent="#2B6CB0" class="py-20 sm:py-28 border-t border-[var(--border-subtle)]">
+      <div class="max-w-6xl mx-auto px-4 sm:px-8">
+
+        <!-- Chapter Narrative Header -->
+        <div class="story-reveal mb-12">
+          <div class="flex flex-wrap items-center gap-3 font-mono text-xs tracking-widest uppercase text-[#2B6CB0] mb-3">
+            <span>CHAPTER II</span>
+            <span>•</span>
+            <span>MAY 21, 1997</span>
+            <span>•</span>
+            <span>ST CATHERINE’S COURT</span>
+          </div>
+          <h2 class="font-serif text-4xl sm:text-6xl font-bold tracking-tight mb-4">OK Computer</h2>
+          <p class="font-serif italic text-xl sm:text-2xl opacity-80 max-w-3xl">
+            “Motorway concrete bleached in fluorescent static—where Mellotron choirs, glockenspiel lullabies, and polyrhythmic guitars map the anxiety of the approaching millennium.”
+          </p>
+        </div>
+
+        <!-- Album Cover + Interactive Song Deconstruction Grid -->
+        <div class="story-reveal grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start mb-14">
+          <!-- Left: Procedural High-Res Album Artwork -->
+          <div class="lg:col-span-5 flex flex-col items-center">
+            <div class="w-full max-w-[420px] rounded-2xl overflow-hidden shadow-xl border border-[var(--border-subtle)] bg-[#E7EEF4] relative group">
+              <canvas id="cover-okc" width="900" height="900" class="w-full h-auto block"></canvas>
+              <div class="absolute top-3 right-3 px-2.5 py-1 rounded-full bg-black/60 backdrop-blur-md text-white font-mono text-[10px] tracking-wider">
+                900×900 ARCHIVAL RENDER
+              </div>
+            </div>
+
+            <div class="w-full max-w-[420px] mt-4 flex flex-wrap gap-2.5">
+              <button type="button" onclick="downloadAlbumCover('okc', 'Radiohead-OK-Computer-Cover.png')"
+                class="flex-1 py-2.5 px-4 rounded-xl bg-[#2B6CB0] text-white font-mono text-xs font-medium tracking-wider uppercase hover:brightness-110 transition-all flex items-center justify-center gap-2 cursor-pointer shadow-sm">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+                <span>Download Cover (.PNG)</span>
+              </button>
+              <button type="button" onclick="downloadAlbumPack('okc')"
+                class="py-2.5 px-3.5 rounded-xl border border-[var(--border-subtle)] hover:border-[#2B6CB0] font-mono text-xs tracking-wider uppercase transition-all cursor-pointer"
+                title="Download Cover PNG + Signature WAV Stem">
+                Full Pack
+              </button>
+            </div>
+          </div>
+
+          <!-- Right: Interactive Song & Special-Part Deconstruction -->
+          <div class="lg:col-span-7 space-y-4">
+            <div class="flex items-center justify-between border-b border-[var(--border-subtle)] pb-3">
+              <span class="font-mono text-xs uppercase tracking-widest opacity-70">Select a Track &amp; Signature Moment</span>
+              <span class="font-mono text-xs text-[#2B6CB0]">5 SIGNATURE STEMS</span>
+            </div>
+            <div id="tracks-okc" class="space-y-4"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- CHAPTER III: IN RAINBOWS (2007)                                       -->
+    <!-- ===================================================================== -->
+    <section id="chapter-rainbows" data-chapter="rainbows" data-accent="#E05A2B" class="py-20 sm:py-28 border-t border-[var(--border-subtle)] pb-40">
+      <div class="max-w-6xl mx-auto px-4 sm:px-8">
+
+        <!-- Chapter Narrative Header -->
+        <div class="story-reveal mb-12">
+          <div class="flex flex-wrap items-center gap-3 font-mono text-xs tracking-widest uppercase text-[#E05A2B] mb-3">
+            <span>CHAPTER III</span>
+            <span>•</span>
+            <span>OCTOBER 10, 2007</span>
+            <span>•</span>
+            <span>INDEPENDENT / XL</span>
+          </div>
+          <h2 class="font-serif text-4xl sm:text-6xl font-bold tracking-tight mb-4">In Rainbows</h2>
+          <p class="font-serif italic text-xl sm:text-2xl opacity-80 max-w-3xl">
+            “Intimate, tactile, and radiant—recorded close to the skin with 5/4 clapping patterns, interlocking guitar cascades, and golden-ratio orchestral bloom.”
+          </p>
+        </div>
+
+        <!-- Album Cover + Interactive Song Deconstruction Grid -->
+        <div class="story-reveal grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start mb-14">
+          <!-- Left: Procedural High-Res Album Artwork -->
+          <div class="lg:col-span-5 flex flex-col items-center">
+            <div class="w-full max-w-[420px] rounded-2xl overflow-hidden shadow-xl border border-[var(--border-subtle)] bg-[#0E0E10] relative group">
+              <canvas id="cover-rainbows" width="900" height="900" class="w-full h-auto block"></canvas>
+              <div class="absolute top-3 right-3 px-2.5 py-1 rounded-full bg-black/60 backdrop-blur-md text-white font-mono text-[10px] tracking-wider">
+                900×900 ARCHIVAL RENDER
+              </div>
+            </div>
+
+            <div class="w-full max-w-[420px] mt-4 flex flex-wrap gap-2.5">
+              <button type="button" onclick="downloadAlbumCover('rainbows', 'Radiohead-In-Rainbows-Cover.png')"
+                class="flex-1 py-2.5 px-4 rounded-xl bg-[#E05A2B] text-white font-mono text-xs font-medium tracking-wider uppercase hover:brightness-110 transition-all flex items-center justify-center gap-2 cursor-pointer shadow-sm">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+                <span>Download Cover (.PNG)</span>
+              </button>
+              <button type="button" onclick="downloadAlbumPack('rainbows')"
+                class="py-2.5 px-3.5 rounded-xl border border-[var(--border-subtle)] hover:border-[#E05A2B] font-mono text-xs tracking-wider uppercase transition-all cursor-pointer"
+                title="Download Cover PNG + Signature WAV Stem">
+                Full Pack
+              </button>
+            </div>
+          </div>
+
+          <!-- Right: Interactive Song & Special-Part Deconstruction -->
+          <div class="lg:col-span-7 space-y-4">
+            <div class="flex items-center justify-between border-b border-[var(--border-subtle)] pb-3">
+              <span class="font-mono text-xs uppercase tracking-widest opacity-70">Select a Track &amp; Signature Moment</span>
+              <span class="font-mono text-xs text-[#E05A2B]">4 SIGNATURE STEMS</span>
+            </div>
+            <div id="tracks-rainbows" class="space-y-4"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- STICKY BOTTOM SONIC CONSOLE & REAL-TIME OSCILLOSCOPE -->
+  <div id="sonicDock" class="fixed bottom-0 left-0 right-0 z-30 border-t border-[var(--border-subtle)] bg-[var(--bg-primary)]/92 backdrop-blur-xl transition-all duration-500">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-2.5 flex flex-col sm:flex-row items-center justify-between gap-3">
+      <!-- Active Track Info -->
+      <div class="flex items-center gap-3 w-full sm:w-auto min-w-0">
+        <button id="dockPlayBtn" type="button"
+          class="w-10 h-10 rounded-full bg-[#141414] text-[#F7F6F2] dark:bg-[#F2F0EA] dark:text-[#111113] flex items-center justify-center shrink-0 hover:scale-105 transition-transform cursor-pointer"
+          aria-label="Play or Pause Active Special Part">
+          <svg id="dockPlayIcon" class="w-4 h-4 ml-0.5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+          <svg id="dockPauseIcon" class="w-4 h-4 hidden" fill="currentColor" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+        </button>
+
+        <div class="min-w-0 flex-1">
+          <div class="flex items-center gap-2">
+            <span id="dockAlbumBadge" class="font-mono text-[10px] px-2 py-0.5 rounded-full bg-[#C83E37]/15 text-[#C83E37] font-semibold uppercase">THE BENDS</span>
+            <span id="dockTimestamp" class="font-mono text-[11px] opacity-60">0:00</span>
+          </div>
+          <p id="dockTitle" class="font-serif font-semibold text-base sm:text-lg truncate">Planet Telex — The Tremolo Rhodes Swell</p>
+        </div>
+      </div>
+
+      <!-- Live Real-Time Waveform Canvas -->
+      <div class="w-full sm:w-72 md:w-96 h-10 rounded-xl overflow-hidden border border-[var(--border-subtle)] bg-black/[0.03] dark:bg-white/[0.03] relative">
+        <canvas id="dockVisualizer" class="w-full h-full block"></canvas>
+      </div>
+
+      <!-- Quick WAV Download for Currently Loaded Special Part -->
+      <div class="hidden md:flex items-center gap-2 shrink-0">
+        <button id="dockDownloadWavBtn" type="button"
+          class="px-3.5 py-2 rounded-xl border border-[var(--border-subtle)] hover:border-current font-mono text-xs flex items-center gap-1.5 transition-all cursor-pointer">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+          <span>Export .WAV</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- JAVASCRIPT: PROCEDURAL ALBUM COVERS, WEB AUDIO SYNTH & WAV EXPORT       -->
+  <!-- ======================================================================= -->
+  <script>
+    /**
+     * 1. CURATED MUSICAL DATABASE OF SIGNATURE "SPECIAL PARTS"
+     * Each song contains authentic harmonic/melodic note data, tempo, and synthesis parameters
+     * so both live playback and OfflineAudioContext .WAV rendering sound deeply musical.
+     */
+    const ALBUM_DATA = {
+      bends: {
+        id: 'bends',
+        title: 'The Bends',
+        year: '1995',
+        accent: '#C83E37',
+        tracks: [
+          {
+            id: 'planet-telex',
+            number: '01',
+            title: 'Planet Telex',
+            partTime: '0:00',
+            partName: 'The Tremolo Rhodes Swell',
+            signature: '4/4 · 84 BPM · D Dorian / Fmaj7',
+            analysis: 'Recorded while Thom Yorke lay on the studio floor, a heavily panned tremolo electric piano pulses through a wall of swirling tape delay—immediately shattering the Britpop conventions of 1995.',
+            synthPreset: 'tremoloRhodes',
+            durationSec: 8.5,
+            bpm: 84,
+            // Rich chord voicings + melodic pulse
+            events: [
+              { time: 0.0, dur: 2.8, notes: [146.83, 220.00, 261.63, 329.63, 440.00], type: 'pad' },
+              { time: 2.85, dur: 2.8, notes: [130.81, 196.00, 246.94, 293.66, 392.00], type: 'pad' },
+              { time: 5.7, dur: 2.8, notes: [116.54, 174.61, 220.00, 261.63, 349.23], type: 'pad' }
+            ]
+          },
+          {
+            id: 'fake-plastic-trees',
+            number: '04',
+            title: 'Fake Plastic Trees',
+            partTime: '2:55',
+            partName: 'The Acoustic-to-Distortion Catharsis',
+            signature: '4/4 · 73 BPM · A Major',
+            analysis: 'After three minutes of delicate acoustic restraint, Jonny Greenwood unleashes a distorted octave surge over sustained A-major and F#m7 chords as the vocal climbs into an aching falsetto.',
+            synthPreset: 'catharsisSwell',
+            durationSec: 9.0,
+            bpm: 73,
+            events: [
+              { time: 0.0, dur: 2.2, notes: [110.00, 220.00, 277.18, 329.63], type: 'acoustic' },
+              { time: 2.2, dur: 2.2, notes: [92.50, 185.00, 277.18, 329.63, 440.00], type: 'swell' },
+              { time: 4.4, dur: 4.4, notes: [146.83, 220.00, 277.18, 329.63, 554.37, 659.25], type: 'lead' }
+            ]
+          },
+          {
+            id: 'just',
+            number: '07',
+            title: 'Just',
+            partTime: '2:38',
+            partName: 'The Chromatic Staircase Riff',
+            signature: '4/4 · 122 BPM · C Minor / Chromatic',
+            analysis: 'An audacious chromatic ascent in parallel octaves that climbs relentlessly up the fretboard, building unbearable harmonic pressure before collapsing into feedback.',
+            synthPreset: 'chromaticRiff',
+            durationSec: 7.8,
+            bpm: 122,
+            events: [
+              { time: 0.0, dur: 0.45, notes: [130.81, 261.63], type: 'stab' },
+              { time: 0.5, dur: 0.45, notes: [146.83, 293.66], type: 'stab' },
+              { time: 1.0, dur: 0.45, notes: [155.56, 311.13], type: 'stab' },
+              { time: 1.5, dur: 0.45, notes: [164.81, 329.63], type: 'stab' },
+              { time: 2.0, dur: 0.45, notes: [174.61, 349.23], type: 'stab' },
+              { time: 2.5, dur: 0.45, notes: [185.00, 369.99], type: 'stab' },
+              { time: 3.0, dur: 0.45, notes: [196.00, 392.00], type: 'stab' },
+              { time: 3.5, dur: 0.45, notes: [207.65, 415.30], type: 'stab' },
+              { time: 4.0, dur: 0.45, notes: [220.00, 440.00], type: 'stab' },
+              { time: 4.5, dur: 0.45, notes: [233.08, 466.16], type: 'stab' },
+              { time: 5.0, dur: 0.45, notes: [246.94, 493.88], type: 'stab' },
+              { time: 5.5, dur: 2.2, notes: [130.81, 261.63, 311.13, 392.00, 523.25], type: 'lead' }
+            ]
+          },
+          {
+            id: 'street-spirit',
+            number: '12',
+            title: 'Street Spirit (Fade Out)',
+            partTime: '0:00',
+            partName: 'The Hypnotic A-Minor Arpeggio',
+            signature: '4/4 · 138 BPM · A Minor',
+            analysis: 'A relentless, circular picked guitar ostinato cycling through Am, Asus2, and Em/G—creating a fatalistic perpetual-motion machine that refuses to resolve.',
+            synthPreset: 'pluckedArp',
+            durationSec: 8.2,
+            bpm: 138,
+            events: (() => {
+              // Generate crisp 16th-note arpeggio pattern
+              const seq = [
+                220.00, 329.63, 440.00, 523.25, 493.88, 329.63, 440.00, 329.63,
+                220.00, 329.63, 440.00, 523.25, 493.88, 329.63, 440.00, 329.63,
+                164.81, 246.94, 329.63, 392.00, 493.88, 392.00, 329.63, 246.94,
+                174.61, 220.00, 349.23, 440.00, 523.25, 440.00, 349.23, 220.00
+              ];
+              return seq.map((n, i) => ({
+                time: i * 0.24,
+                dur: 0.48,
+                notes: [n, i % 8 === 0 ? n / 2 : null].filter(Boolean),
+                type: 'pluck'
+              }));
+            })()
+          }
+        ]
+      },
+
+      okc: {
+        id: 'okc',
+        title: 'OK Computer',
+        year: '1997',
+        accent: '#2B6CB0',
+        tracks: [
+          {
+            id: 'airbag',
+            number: '01',
+            title: 'Airbag',
+            partTime: '0:00',
+            partName: 'The Cellos & Dub-Inflected Riff',
+            signature: '4/4 · 84 BPM · A Mixolydian',
+            analysis: 'Inspired by DJ Shadow’s sampled breakbeats, an angular open-A drone riff collides with wintery Mellotron cellos and sudden silence gaps—celebrating survival after a car crash.',
+            synthPreset: 'airbagRiff',
+            durationSec: 8.4,
+            bpm: 84,
+            events: [
+              { time: 0.0, dur: 0.45, notes: [110.00, 220.00, 440.00], type: 'stab' },
+              { time: 0.5, dur: 0.35, notes: [110.00, 329.63], type: 'stab' },
+              { time: 0.9, dur: 0.65, notes: [110.00, 293.66, 369.99], type: 'stab' },
+              { time: 1.7, dur: 0.45, notes: [110.00, 261.63, 329.63], type: 'stab' },
+              { time: 2.3, dur: 1.7, notes: [110.00, 220.00, 329.63, 440.00], type: 'cello' },
+              { time: 4.2, dur: 0.45, notes: [110.00, 220.00, 440.00], type: 'stab' },
+              { time: 4.7, dur: 0.35, notes: [110.00, 329.63], type: 'stab' },
+              { time: 5.1, dur: 0.65, notes: [110.00, 293.66, 369.99], type: 'stab' },
+              { time: 5.9, dur: 2.4, notes: [98.00, 196.00, 293.66, 392.00, 493.88], type: 'cello' }
+            ]
+          },
+          {
+            id: 'paranoid-android',
+            number: '02',
+            title: 'Paranoid Android',
+            partTime: '3:33',
+            partName: 'The “Rain Down” Choral Bridge',
+            signature: '4/4 · 82 BPM · C Minor / G7',
+            analysis: 'Following jagged 7/8 guitar violence, the tempo drops into a cathedral-like polyphonic canon of Mellotron voices and descending Baroque counter-melodies.',
+            synthPreset: 'mellotronChoir',
+            durationSec: 9.2,
+            bpm: 82,
+            events: [
+              { time: 0.0, dur: 2.3, notes: [130.81, 196.00, 311.13, 392.00, 523.25], type: 'choir' },
+              { time: 2.3, dur: 2.3, notes: [116.54, 196.00, 293.66, 392.00, 466.16], type: 'choir' },
+              { time: 4.6, dur: 2.3, notes: [103.83, 155.56, 261.63, 311.13, 415.30], type: 'choir' },
+              { time: 6.9, dur: 2.3, notes: [98.00, 146.83, 246.94, 293.66, 392.00], type: 'choir' }
+            ]
+          },
+          {
+            id: 'exit-music',
+            number: '04',
+            title: 'Exit Music (For a Film)',
+            partTime: '2:48',
+            partName: 'The Fuzz Bass Drop',
+            signature: '4/4 · 60 BPM · B Minor',
+            analysis: 'Colin Greenwood enters with a monumentally overdriven Shin-Ei fuzz bassline beneath Mellotron strings, transforming a whispered acoustic tragedy into seismic dread.',
+            synthPreset: 'fuzzBassDrop',
+            durationSec: 8.8,
+            bpm: 60,
+            events: [
+              { time: 0.0, dur: 2.2, notes: [61.74, 123.47, 246.94, 293.66, 369.99], type: 'fuzz' },
+              { time: 2.2, dur: 2.2, notes: [55.00, 110.00, 220.00, 277.18, 329.63], type: 'fuzz' },
+              { time: 4.4, dur: 2.2, notes: [49.00, 98.00, 196.00, 246.94, 293.66], type: 'fuzz' },
+              { time: 6.6, dur: 2.2, notes: [46.25, 92.50, 185.00, 233.08, 277.18], type: 'fuzz' }
+            ]
+          },
+          {
+            id: 'let-down',
+            number: '05',
+            title: 'Let Down',
+            partTime: '3:39',
+            partName: 'The 5/4 & 4/4 Polyrhythmic Climax',
+            signature: '5/4 over 4/4 · 102 BPM · A Major',
+            analysis: 'Jonny Greenwood plays shimmering arpeggios in 5/4 time while the band anchors in 4/4—creating a crystalline phase-shifting halo as twin vocal melodies soar.',
+            synthPreset: 'crystalArp',
+            durationSec: 8.5,
+            bpm: 102,
+            events: (() => {
+              const notes5 = [440.00, 554.37, 659.25, 830.61, 659.25];
+              const list = [];
+              for (let i = 0; i < 32; i++) {
+                list.push({
+                  time: i * 0.25,
+                  dur: 0.55,
+                  notes: [notes5[i % 5], i % 4 === 0 ? 110.00 : null, i % 8 === 0 ? 277.18 : null].filter(Boolean),
+                  type: 'bell'
+                });
+              }
+              return list;
+            })()
+          },
+          {
+            id: 'no-surprises',
+            number: '10',
+            title: 'No Surprises',
+            partTime: '0:00',
+            partName: 'The Glockenspiel Lullaby',
+            signature: '4/4 · 76 BPM · F Major',
+            analysis: 'A deceptively sweet music-box glockenspiel doubled by electric guitar in F major—masking lyrics of suburban exhaustion inside a fragile childhood lullaby.',
+            synthPreset: 'glockenspiel',
+            durationSec: 8.0,
+            bpm: 76,
+            events: (() => {
+              const melody = [
+                349.23, 523.25, 440.00, 523.25, 349.23, 523.25, 440.00, 523.25,
+                349.23, 523.25, 440.00, 523.25, 392.00, 587.33, 466.16, 587.33
+              ];
+              return melody.map((n, i) => ({
+                time: i * 0.48,
+                dur: 0.85,
+                notes: [n, i % 4 === 0 ? n / 2 : null].filter(Boolean),
+                type: 'bell'
+              }));
+            })()
+          }
+        ]
+      },
+
+      rainbows: {
+        id: 'rainbows',
+        title: 'In Rainbows',
+        year: '2007',
+        accent: '#E05A2B',
+        tracks: [
+          {
+            id: '15-step',
+            number: '01',
+            title: '15 Step',
+            partTime: '0:00',
+            partName: 'The 5/4 Clapping Syncopation',
+            signature: '5/4 · 94 BPM · Ab Major / F Minor',
+            analysis: 'Built on an asymmetrical 5/4 drum-machine skitter and handclaps before Ed O’Brien’s warm, clean fingerpicked chordal motif glides across the barlines.',
+            synthPreset: 'fiveFourPulse',
+            durationSec: 8.2,
+            bpm: 94,
+            events: (() => {
+              const bars = [
+                { t: 0.0, chord: [207.65, 311.13, 415.30, 523.25] },
+                { t: 1.6, chord: [174.61, 261.63, 349.23, 415.30] },
+                { t: 3.2, chord: [138.59, 207.65, 349.23, 415.30] },
+                { t: 4.8, chord: [155.56, 233.08, 311.13, 392.00] },
+                { t: 6.4, chord: [207.65, 311.13, 415.30, 523.25] }
+              ];
+              const evs = [];
+              bars.forEach((b) => {
+                evs.push({ time: b.t, dur: 1.45, notes: b.chord, type: 'warmElectric' });
+                // 5/4 rhythmic pulse ticks
+                for (let step = 0; step < 5; step++) {
+                  evs.push({
+                    time: b.t + step * 0.31,
+                    dur: 0.08,
+                    notes: [step === 0 || step === 3 ? 110 : 880],
+                    type: step === 0 || step === 3 ? 'sub' : 'clap'
+                  });
+                }
+              });
+              return evs;
+            })()
+          },
+          {
+            id: 'weird-fishes',
+            number: '04',
+            title: 'Weird Fishes / Arpeggi',
+            partTime: '3:05',
+            partName: 'The “Hit the Bottom and Escape” Bloom',
+            signature: '4/4 · 153 BPM · E Minor / G Major',
+            analysis: 'Three interlocking guitars weave cascading polyrhythmic arpeggios that suddenly open into radiant major-seventh sunlight as the drums drop out and re-enter.',
+            synthPreset: 'interlockingArp',
+            durationSec: 8.5,
+            bpm: 153,
+            events: (() => {
+              const cascade = [
+                329.63, 493.88, 659.25, 739.99, 659.25, 493.88,
+                392.00, 493.88, 739.99, 783.99, 739.99, 493.88,
+                440.00, 554.37, 659.25, 880.00, 659.25, 554.37,
+                493.88, 659.25, 739.99, 987.77, 739.99, 659.25
+              ];
+              return cascade.map((n, i) => ({
+                time: i * 0.34,
+                dur: 0.75,
+                notes: [n, i % 6 === 0 ? n / 4 : null, i % 3 === 0 ? n / 2 : null].filter(Boolean),
+                type: 'pluck'
+              }));
+            })()
+          },
+          {
+            id: 'nude',
+            number: '03',
+            title: 'Nude',
+            partTime: '2:15',
+            partName: 'The Sub-Bass & Falsetto Swell',
+            signature: '6/8 · 64 BPM · G# Minor / E Major',
+            analysis: 'A decade in the making, "Nude" blooms around Colin Greenwood’s round, melodic bassline and reversed tape-choir harmonies that float weightlessly in stereo space.',
+            synthPreset: 'velvetSub',
+            durationSec: 9.0,
+            bpm: 64,
+            events: [
+              { time: 0.0, dur: 2.25, notes: [103.83, 207.65, 311.13, 415.30, 622.25], type: 'choir' },
+              { time: 2.25, dur: 2.25, notes: [82.41, 164.81, 246.94, 329.63, 493.88], type: 'choir' },
+              { time: 4.5, dur: 2.25, notes: [92.50, 185.00, 277.18, 369.99, 554.37], type: 'choir' },
+              { time: 6.75, dur: 2.25, notes: [103.83, 207.65, 311.13, 415.30, 622.25], type: 'choir' }
+            ]
+          },
+          {
+            id: 'reckoner',
+            number: '07',
+            title: 'Reckoner',
+            partTime: '2:42',
+            partName: 'The Golden Ratio Cymbal & Strings Break',
+            signature: '4/4 · 104 BPM · E Minor / Cmaj7',
+            analysis: 'Placed near the exact 0.618 Golden Ratio point of the entire album, the band strips back to shimmering cymbals, celesta, and sweeping strings.',
+            synthPreset: 'goldenStrings',
+            durationSec: 8.8,
+            bpm: 104,
+            events: [
+              { time: 0.0, dur: 2.2, notes: [164.81, 246.94, 329.63, 493.88, 659.25], type: 'strings' },
+              { time: 2.2, dur: 2.2, notes: [130.81, 196.00, 329.63, 493.88, 587.33], type: 'strings' },
+              { time: 4.4, dur: 2.2, notes: [146.83, 220.00, 329.63, 440.00, 659.25], type: 'strings' },
+              { time: 6.6, dur: 2.2, notes: [164.81, 246.94, 392.00, 493.88, 739.99], type: 'strings' }
+            ]
+          }
+        ]
+      }
+    };
+
+    /**
+     * 2. PROCEDURAL STANLEY DONWOOD-INSPIRED HIGH-RES ALBUM COVER GENERATORS
+     * Draws museum-grade generative artwork onto 900x900 canvases for authentic display & PNG download.
+     */
+    function renderAllAlbumCovers() {
+      drawTheBendsCover(document.getElementById('cover-bends'));
+      drawOKComputerCover(document.getElementById('cover-okc'));
+      drawInRainbowsCover(document.getElementById('cover-rainbows'));
+    }
+
+    function drawTheBendsCover(canvas) {
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width, h = canvas.height;
+
+      // Deep archival crimson-black gradient backdrop
+      const bg = ctx.createRadialGradient(w * 0.5, h * 0.48, 40, w * 0.5, h * 0.5, w * 0.72);
+      bg.addColorStop(0, '#5E1612');
+      bg.addColorStop(0.55, '#280A09');
+      bg.addColorStop(1, '#0D0606');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, w, h);
+
+      // Expressive ink-wash strokes & halation
+      for (let i = 0; i < 45; i++) {
+        ctx.save();
+        ctx.globalAlpha = 0.05 + (i % 5) * 0.015;
+        ctx.fillStyle = i % 2 === 0 ? '#E85A4F' : '#F4D3B8';
+        ctx.beginPath();
+        const cx = w * 0.5 + Math.sin(i * 1.7) * 140;
+        const cy = h * 0.54 + Math.cos(i * 1.3) * 130;
+        ctx.ellipse(cx, cy, 90 + (i % 7) * 28, 35 + (i % 4) * 18, i * 0.4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Stylized CPR / Resuscitation Dummy Contour & Chiaroscuro Head Study
+      ctx.save();
+      ctx.translate(w * 0.5, h * 0.56);
+
+      // Warm incandescent light wash on face
+      const faceGlow = ctx.createRadialGradient(-25, -40, 10, 0, 0, 270);
+      faceGlow.addColorStop(0, 'rgba(255, 224, 189, 0.92)');
+      faceGlow.addColorStop(0.45, 'rgba(224, 114, 78, 0.78)');
+      faceGlow.addColorStop(0.85, 'rgba(110, 24, 20, 0.35)');
+      faceGlow.addColorStop(1, 'rgba(20, 6, 6, 0)');
+
+      ctx.fillStyle = faceGlow;
+      ctx.beginPath();
+      ctx.ellipse(0, 10, 185, 235, -0.08, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Expressive charcoal/ink contour lines (Stanley Donwood sketch aesthetic)
+      ctx.strokeStyle = 'rgba(255, 236, 214, 0.55)';
+      for (let k = 0; k < 18; k++) {
+        ctx.lineWidth = 1.2 + (k % 3);
+        ctx.beginPath();
+        const offset = (k - 9) * 4.5;
+        ctx.ellipse(offset * 0.6, 12 + offset * 0.4, 155 - Math.abs(offset), 205 - Math.abs(offset), -0.06 + k * 0.005, 0.2, Math.PI * 1.85);
+        ctx.stroke();
+      }
+
+      // Tilted upward gaze eyes & open mouth expression
+      ctx.fillStyle = '#180707';
+      ctx.beginPath();
+      ctx.ellipse(-56, -42, 26, 13, -0.18, 0, Math.PI * 2);
+      ctx.ellipse(52, -52, 26, 13, -0.12, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Open expressive mouth contour
+      ctx.beginPath();
+      ctx.ellipse(6, 78, 44, 26, -0.08, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255, 210, 180, 0.7)';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+      ctx.restore();
+
+      // Distressed scanline & grain texture
+      ctx.fillStyle = 'rgba(255,255,255,0.03)';
+      for (let y = 0; y < h; y += 6) {
+        ctx.fillRect(0, y, w, 2);
+      }
+
+      // Iconic Top Typography
+      ctx.fillStyle = '#F6EFE6';
+      ctx.font = '700 44px "Inter", sans-serif';
+      ctx.fillText('radiohead', 56, 86);
+
+      ctx.fillStyle = '#E55B4D';
+      ctx.font = '700 84px "Inter", sans-serif';
+      ctx.fillText('the bends', 52, 168);
+
+      // Subtle archival catalog stamp
+      ctx.fillStyle = 'rgba(246, 239, 230, 0.45)';
+      ctx.font = '500 18px "JetBrains Mono", monospace';
+      ctx.fillText('PCS 7372 // 1995 ARCHIVE EDITION', 56, h - 44);
+    }
+
+    function drawOKComputerCover(canvas) {
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width, h = canvas.height;
+
+      // Bleached icy-white & overcast blue-grey canvas
+      const bg = ctx.createLinearGradient(0, 0, w, h);
+      bg.addColorStop(0, '#F4F7FA');
+      bg.addColorStop(0.5, '#DCE6F0');
+      bg.addColorStop(1, '#B8CBE0');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, w, h);
+
+      // Faded cyan/cobalt washes
+      const washes = [
+        { x: 220, y: 260, r: 290, c: 'rgba(43, 108, 176, 0.22)' },
+        { x: 680, y: 620, r: 340, c: 'rgba(56, 142, 198, 0.25)' },
+        { x: 540, y: 220, r: 220, c: 'rgba(255, 255, 255, 0.7)' }
+      ];
+      washes.forEach(item => {
+        const g = ctx.createRadialGradient(item.x, item.y, 10, item.x, item.y, item.r);
+        g.addColorStop(0, item.c);
+        g.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, w, h);
+      });
+
+      // Architectural Highway Interchange / Overpass Curves
+      ctx.save();
+      ctx.strokeStyle = 'rgba(25, 58, 96, 0.55)';
+      ctx.lineWidth = 5;
+      for (let i = 0; i < 6; i++) {
+        ctx.beginPath();
+        ctx.moveTo(-40, 560 + i * 26);
+        ctx.bezierCurveTo(280, 410 + i * 18, 520, 680 - i * 22, w + 40, 390 + i * 24);
+        ctx.stroke();
+      }
+
+      // Elevated flyover concrete ribbon
+      ctx.strokeStyle = '#FFFFFF';
+      ctx.lineWidth = 28;
+      ctx.beginPath();
+      ctx.moveTo(-20, 470);
+      ctx.bezierCurveTo(310, 340, 560, 590, w + 20, 330);
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(43, 108, 176, 0.65)';
+      ctx.lineWidth = 3;
+      ctx.setLineDash([14, 10]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+
+      // Technical Blueprint Wireframes & Safety Pictograms
+      ctx.strokeStyle = 'rgba(20, 52, 88, 0.42)';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(64, 210, 260, 170);
+      ctx.beginPath();
+      ctx.moveTo(64, 210); ctx.lineTo(324, 380);
+      ctx.moveTo(324, 210); ctx.lineTo(64, 380);
+      ctx.stroke();
+
+      // Concentric radar / target schematic
+      for (let r = 24; r <= 120; r += 24) {
+        ctx.beginPath();
+        ctx.arc(690, 260, r, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // White Tipp-Ex / Erasure collage blocks
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.86)';
+      ctx.fillRect(48, 48, 470, 122);
+      ctx.fillRect(470, 740, 370, 96);
+
+      // Typography
+      ctx.fillStyle = '#183656';
+      ctx.font = '700 42px "Inter", sans-serif';
+      ctx.fillText('RADIOHEAD', 68, 98);
+
+      ctx.fillStyle = '#2B6CB0';
+      ctx.font = '700 56px "Inter", sans-serif';
+      ctx.fillText('OK COMPUTER', 68, 152);
+
+      ctx.fillStyle = 'rgba(24, 54, 86, 0.65)';
+      ctx.font = '500 18px "JetBrains Mono", monospace';
+      ctx.fillText('NODATA // 1997 TRANSIT SCHEMATIC', 490, 795);
+    }
+
+    function drawInRainbowsCover(canvas) {
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width, h = canvas.height;
+
+      // Deep velvet-black pigment void
+      ctx.fillStyle = '#0B0B0D';
+      ctx.fillRect(0, 0, w, h);
+
+      // Prismatic starburst splatters & wax-melt pigment streaks
+      const palette = ['#E05A2B', '#F2A922', '#2E9E6B', '#2B7BB9', '#D93848', '#F5E6C8'];
+
+      // Deterministic radiant pigment bursts
+      for (let i = 0; i < 160; i++) {
+        const angle = (i * 2.39996); // Golden angle distribution
+        const dist = 35 + (i * 2.45);
+        const cx = w * 0.5 + Math.cos(angle) * dist;
+        const cy = h * 0.5 + Math.sin(angle) * dist;
+        const radius = 8 + (i % 9) * 5.5;
+        const color = palette[i % palette.length];
+
+        ctx.save();
+        ctx.globalAlpha = 0.72;
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, radius * 1.6, radius * 0.55, angle, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Central incandescent core glow
+      const core = ctx.createRadialGradient(w * 0.5, h * 0.5, 10, w * 0.5, h * 0.5, 240);
+      core.addColorStop(0, 'rgba(255, 244, 214, 0.92)');
+      core.addColorStop(0.35, 'rgba(242, 169, 34, 0.45)');
+      core.addColorStop(0.7, 'rgba(224, 90, 43, 0.18)');
+      core.addColorStop(1, 'rgba(11, 11, 13, 0)');
+      ctx.fillStyle = core;
+      ctx.fillRect(0, 0, w, h);
+
+      // Iconic Spaced Typography ("IN RAINBOWS" / "RADIOHEAD")
+      ctx.textAlign = 'center';
+
+      const rows = [
+        { text: 'IN RAINBOWS', y: 240, color: '#F5E6C8', size: 48 },
+        { text: 'RADIOHEAD', y: 315, color: '#E05A2B', size: 44 },
+        { text: 'IN_RAINBOWS', y: 590, color: '#F2A922', size: 46 },
+        { text: 'RADIO _ HEAD', y: 665, color: '#45A29E', size: 42 }
+      ];
+
+      rows.forEach(r => {
+        ctx.fillStyle = r.color;
+        ctx.font = `700 ${r.size}px "JetBrains Mono", monospace`;
+        // Draw spaced characters manually for crisp cross-browser typography
+        const chars = r.text.split('');
+        const spacing = 42;
+        const startX = w * 0.5 - ((chars.length - 1) * spacing) / 2;
+        chars.forEach((ch, idx) => {
+          ctx.fillText(ch, startX + idx * spacing, r.y);
+        });
+      });
+
+      ctx.textAlign = 'left';
+      ctx.fillStyle = 'rgba(245, 230, 200, 0.48)';
+      ctx.font = '500 17px "JetBrains Mono", monospace';
+      ctx.fillText('XENDLESS_XUBURBIA // 2007', 56, h - 42);
+    }
+
+    /**
+     * Download High-Res PNG of Procedural Album Cover
+     */
+    function downloadAlbumCover(albumKey, filename) {
+      const canvas = document.getElementById(`cover-${albumKey}`);
+      if (!canvas) return;
+      canvas.toBlob((blob) => {
+        if (!blob) return;
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1500);
+        showToast(`Downloaded ${filename} (900×900 PNG)`);
+      }, 'image/png');
+    }
+
+    /**
+     * 3. POLYPHONIC WEB AUDIO SYNTHESIZER & OFFLINE .WAV RENDERER
+     * Supports both real-time playback with AnalyserNode visualization AND
+     * OfflineAudioContext 16-bit PCM .WAV export for every single song's special part.
+     */
+    let audioCtx = null;
+    let analyserNode = null;
+    let masterGain = null;
+    let isPlaying = false;
+    let activeTrack = ALBUM_DATA.bends.tracks[0];
+    let activeAlbum = ALBUM_DATA.bends;
+    let playbackTimer = null;
+    let scheduledNodes = [];
+
+    function ensureAudioContext() {
+      if (!audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AudioContextClass();
+        analyserNode = audioCtx.createAnalyser();
+        analyserNode.fftSize = 256;
+        analyserNode.smoothingTimeConstant = 0.84;
+
+        masterGain = audioCtx.createGain();
+        masterGain.gain.value = 0.72;
+        masterGain.connect(analyserNode);
+        analyserNode.connect(audioCtx.destination);
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+    }
+
+    /**
+     * Core Synthesis Engine (works identically on live AudioContext and OfflineAudioContext)
+     */
+    function scheduleTrackSynthesis(ctx, destination, track, startTime = 0) {
+      const createdNodes = [];
+
+      // Create warm stereo delay / ambient space bus
+      const delay = ctx.createDelay(1.0);
+      delay.delayTime.value = 0.34;
+      const feedback = ctx.createGain();
+      feedback.gain.value = 0.32;
+      const delayFilter = ctx.createBiquadFilter();
+      delayFilter.type = 'lowpass';
+      delayFilter.frequency.value = 1900;
+
+      delay.connect(delayFilter);
+      delayFilter.connect(feedback);
+      feedback.connect(delay);
+      delayFilter.connect(destination);
+
+      // Optional tremolo LFO for "Planet Telex" or electric piano warmth
+      const tremoloGain = ctx.createGain();
+      tremoloGain.gain.value = 0.85;
+      tremoloGain.connect(destination);
+      tremoloGain.connect(delay);
+
+      if (track.synthPreset === 'tremoloRhodes') {
+        const lfo = ctx.createOscillator();
+        const lfoDepth = ctx.createGain();
+        lfo.frequency.value = 5.4; // Hypnotic tremolo pulse
+        lfoDepth.gain.value = 0.35;
+        lfo.connect(lfoDepth);
+        lfoDepth.connect(tremoloGain.gain);
+        lfo.start(startTime);
+        lfo.stop(startTime + track.durationSec + 0.5);
+        createdNodes.push(lfo);
+      }
+
+      // Schedule every musical event in the special part
+      track.events.forEach((ev) => {
+        const t0 = startTime + ev.time;
+        const dur = ev.dur;
+
+        // Handle percussive clap / sub accents in 15 Step
+        if (ev.type === 'clap') {
+          const bufferSize = Math.floor(ctx.sampleRate * 0.08);
+          const noiseBuf = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+          const data = noiseBuf.getChannelData(0);
+          for (let i = 0; i < bufferSize; i++) {
+            data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.02));
+          }
+          const noise = ctx.createBufferSource();
+          noise.buffer = noiseBuf;
+          const bp = ctx.createBiquadFilter();
+          bp.type = 'bandpass';
+          bp.frequency.value = 1450;
+          const g = ctx.createGain();
+          g.gain.setValueAtTime(0.24, t0);
+          g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.08);
+          noise.connect(bp);
+          bp.connect(g);
+          g.connect(destination);
+          noise.start(t0);
+          createdNodes.push(noise);
+          return;
+        }
+
+        ev.notes.forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const osc2 = ctx.createOscillator();
+          const filter = ctx.createBiquadFilter();
+          const env = ctx.createGain();
+
+          // Timbre sculpting per musical part
+          let peakGain = 0.14 / Math.sqrt(ev.notes.length);
+          let attack = 0.04;
+          let release = 0.35;
+
+          switch (ev.type) {
+            case 'pad':
+            case 'warmElectric':
+              osc.type = 'triangle';
+              osc2.type = 'sine';
+              osc2.detune.value = 6;
+              filter.type = 'lowpass';
+              filter.frequency.value = 1400;
+              attack = 0.18;
+              release = 0.6;
+              break;
+            case 'choir':
+            case 'strings':
+            case 'cello':
+              osc.type = 'sawtooth';
+              osc2.type = 'triangle';
+              osc2.detune.value = -9;
+              filter.type = 'lowpass';
+              filter.frequency.setValueAtTime(650, t0);
+              filter.frequency.linearRampToValueAtTime(1750, t0 + dur * 0.65);
+              attack = 0.32;
+              release = 0.7;
+              peakGain *= 0.85;
+              break;
+            case 'fuzz':
+              osc.type = 'sawtooth';
+              osc2.type = 'square';
+              osc2.detune.value = 4;
+              filter.type = 'lowpass';
+              filter.frequency.value = idx === 0 ? 520 : 1250;
+              attack = 0.08;
+              release = 0.45;
+              peakGain *= 1.15;
+              break;
+            case 'stab':
+            case 'lead':
+              osc.type = 'sawtooth';
+              osc2.type = 'triangle';
+              osc2.detune.value = 8;
+              filter.type = 'lowpass';
+              filter.frequency.value = 2400;
+              attack = 0.02;
+              release = 0.25;
+              break;
+            case 'pluck':
+            case 'bell':
+              osc.type = ev.type === 'bell' ? 'sine' : 'triangle';
+              osc2.type = 'sine';
+              osc2.frequency.value = freq * 2; // Harmonic shimmer octave
+              filter.type = 'lowpass';
+              filter.frequency.value = 3200;
+              attack = 0.01;
+              release = 0.42;
+              break;
+            case 'sub':
+              osc.type = 'sine';
+              osc2.type = 'triangle';
+              filter.type = 'lowpass';
+              filter.frequency.value = 260;
+              attack = 0.01;
+              release = 0.2;
+              peakGain = 0.34;
+              break;
+            default:
+              osc.type = 'triangle';
+              osc2.type = 'sine';
+              filter.type = 'lowpass';
+              filter.frequency.value = 1800;
+          }
+
+          osc.frequency.setValueAtTime(freq, t0);
+          if (ev.type !== 'bell' && ev.type !== 'pluck') {
+            osc2.frequency.setValueAtTime(freq, t0);
+          }
+
+          // Envelope shaping
+          env.gain.setValueAtTime(0.0001, t0);
+          env.gain.linearRampToValueAtTime(peakGain, t0 + Math.min(attack, dur * 0.4));
+          env.gain.setValueAtTime(peakGain * 0.85, t0 + Math.max(attack, dur - 0.08));
+          env.gain.exponentialRampToValueAtTime(0.0001, t0 + dur + release);
+
+          osc.connect(filter);
+          osc2.connect(filter);
+          filter.connect(env);
+          env.connect(tremoloGain);
+
+          const stopAt = t0 + dur + release + 0.05;
+          osc.start(t0);
+          osc2.start(t0);
+          osc.stop(stopAt);
+          osc2.stop(stopAt);
+          createdNodes.push(osc, osc2);
+        });
+      });
+
+      return createdNodes;
+    }
+
+    function stopCurrentAudio() {
+      if (playbackTimer) {
+        clearTimeout(playbackTimer);
+        playbackTimer = null;
+      }
+      scheduledNodes.forEach(node => {
+        try { node.stop(); } catch (_) {}
+      });
+      scheduledNodes = [];
+      isPlaying = false;
+      updatePlaybackUI();
+    }
+
+    function playSpecialPart(albumKey, trackId) {
+      const album = ALBUM_DATA[albumKey];
+      const track = album.tracks.find(t => t.id === trackId);
+      if (!track) return;
+
+      // Toggle off if clicking the same currently playing track
+      if (isPlaying && activeTrack.id === track.id) {
+        stopCurrentAudio();
+        return;
+      }
+
+      stopCurrentAudio();
+      ensureAudioContext();
+
+      activeAlbum = album;
+      activeTrack = track;
+      isPlaying = true;
+      updatePlaybackUI();
+
+      const now = audioCtx.currentTime + 0.04;
+      scheduledNodes = scheduleTrackSynthesis(audioCtx, masterGain, track, now);
+
+      playbackTimer = setTimeout(() => {
+        isPlaying = false;
+        updatePlaybackUI();
+      }, (track.durationSec + 0.6) * 1000);
+    }
+
+    /**
+     * OfflineAudioContext -> Genuine 16-bit Stereo PCM .WAV File Export
+     */
+    async function downloadTrackWav(albumKey, trackId) {
+      const album = ALBUM_DATA[albumKey];
+      const track = album.tracks.find(t => t.id === trackId);
+      if (!track) return;
+
+      showToast(`Rendering ${track.title} (${track.partName}) to .WAV...`);
+
+      try {
+        const sampleRate = 44100;
+        const totalDuration = track.durationSec + 1.0;
+        const offlineCtx = new OfflineAudioContext(2, Math.ceil(sampleRate * totalDuration), sampleRate);
+
+        const offlineMaster = offlineCtx.createGain();
+        offlineMaster.gain.value = 0.78;
+        offlineMaster.connect(offlineCtx.destination);
+
+        scheduleTrackSynthesis(offlineCtx, offlineMaster, track, 0.05);
+
+        const renderedBuffer = await offlineCtx.startRendering();
+        const wavBlob = audioBufferToWavBlob(renderedBuffer);
+
+        const cleanName = `Radiohead-${track.title.replace(/[^a-z0-9]+/gi, '-')}-${track.partTime.replace(':', 'm')}s.wav`;
+        const url = URL.createObjectURL(wavBlob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = cleanName;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 2000);
+
+        showToast(`Downloaded ${cleanName}`);
+      } catch (err) {
+        console.error(err);
+        showToast('Audio render encountered an issue.');
+      }
+    }
+
+    /**
+     * Convenience Pack Download: High-Res Album Cover PNG + Signature Track WAV
+     */
+    async function downloadAlbumPack(albumKey) {
+      const album = ALBUM_DATA[albumKey];
+      if (!album) return;
+      downloadAlbumCover(albumKey, `Radiohead-${album.title.replace(/\s+/g, '-')}-Cover.png`);
+      setTimeout(() => {
+        downloadTrackWav(albumKey, album.tracks[0].id);
+      }, 450);
+    }
+
+    /**
+     * Encodes an AudioBuffer into a standard RIFF WAVE (16-bit PCM) Blob
+     */
+    function audioBufferToWavBlob(buffer) {
+      const numChannels = buffer.numberOfChannels;
+      const sampleRate = buffer.sampleRate;
+      const format = 1; // PCM
+      const bitDepth = 16;
+      const samples = buffer.length;
+      const blockAlign = numChannels * (bitDepth / 8);
+      const byteRate = sampleRate * blockAlign;
+      const dataSize = samples * blockAlign;
+      const arrayBuffer = new ArrayBuffer(44 + dataSize);
+      const view = new DataView(arrayBuffer);
+
+      function writeString(offset, str) {
+        for (let i = 0; i < str.length; i++) {
+          view.setUint8(offset + i, str.charCodeAt(i));
+        }
+      }
+
+      writeString(0, 'RIFF');
+      view.setUint32(4, 36 + dataSize, true);
+      writeString(8, 'WAVE');
+      writeString(12, 'fmt ');
+      view.setUint32(16, 16, true);
+      view.setUint16(20, format, true);
+      view.setUint16(22, numChannels, true);
+      view.setUint32(24, sampleRate, true);
+      view.setUint32(28, byteRate, true);
+      view.setUint16(32, blockAlign, true);
+      view.setUint16(34, bitDepth, true);
+      writeString(36, 'data');
+      view.setUint32(40, dataSize, true);
+
+      const channels = [];
+      for (let c = 0; c < numChannels; c++) {
+        channels.push(buffer.getChannelData(c));
+      }
+
+      let offset = 44;
+      for (let i = 0; i < samples; i++) {
+        for (let c = 0; c < numChannels; c++) {
+          let sample = Math.max(-1, Math.min(1, channels[c][i]));
+          sample = sample < 0 ? sample * 0x8000 : sample * 0x7FFF;
+          view.setInt16(offset, sample, true);
+          offset += 2;
+        }
+      }
+
+      return new Blob([arrayBuffer], { type: 'audio/wav' });
+    }
+
+    /**
+     * 4. RENDER TRACK CARDS & SYNC UI STATE
+     */
+    function renderTrackLists() {
+      Object.values(ALBUM_DATA).forEach(album => {
+        const container = document.getElementById(`tracks-${album.id}`);
+        if (!container) return;
+
+        container.innerHTML = album.tracks.map(track => `
+          <article id="card-${track.id}" style="--active-accent: ${album.accent}"
+            class="editorial-card rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div class="space-y-1.5 flex-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="font-mono text-xs opacity-50">${track.number}</span>
+                <h3 class="font-serif text-xl sm:text-2xl font-bold">${track.title}</h3>
+                <span class="font-mono text-[11px] px-2.5 py-0.5 rounded-full font-medium"
+                  style="background-color: ${album.accent}1A; color: ${album.accent};">
+                  ${track.partTime} · ${track.partName}
+                </span>
+              </div>
+              <p class="font-sans text-sm opacity-80 leading-relaxed">${track.analysis}</p>
+              <div class="font-mono text-[11px] opacity-55 pt-0.5">${track.signature}</div>
+            </div>
+
+            <div class="flex sm:flex-col items-center sm:items-end gap-2 shrink-0">
+              <button type="button" id="playbtn-${track.id}"
+                onclick="playSpecialPart('${album.id}', '${track.id}')"
+                style="background-color: ${album.accent};"
+                class="px-4 py-2.5 rounded-xl text-white font-mono text-xs font-medium tracking-wider uppercase flex items-center gap-2 hover:brightness-110 transition-all cursor-pointer shadow-sm">
+                <span class="play-label">▶ Play Part</span>
+              </button>
+
+              <button type="button"
+                onclick="downloadTrackWav('${album.id}', '${track.id}')"
+                class="px-3.5 py-2 rounded-xl border border-[var(--border-subtle)] hover:border-current font-mono text-[11px] flex items-center gap-1.5 transition-all cursor-pointer">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+                <span>.WAV</span>
+              </button>
+            </div>
+          </article>
+        `).join('');
+      });
+    }
+
+    function updatePlaybackUI() {
+      // Update bottom dock metadata
+      const badge = document.getElementById('dockAlbumBadge');
+      badge.textContent = activeAlbum.title.toUpperCase();
+      badge.style.backgroundColor = `${activeAlbum.accent}22`;
+      badge.style.color = activeAlbum.accent;
+
+      document.getElementById('dockTimestamp').textContent = `${activeTrack.partTime} · ${activeTrack.signature.split('·')[0].trim()}`;
+      document.getElementById('dockTitle').textContent = `${activeTrack.title} — ${activeTrack.partName}`;
+
+      const playIcon = document.getElementById('dockPlayIcon');
+      const pauseIcon = document.getElementById('dockPauseIcon');
+      if (isPlaying) {
+        playIcon.classList.add('hidden');
+        pauseIcon.classList.remove('hidden');
+      } else {
+        playIcon.classList.remove('hidden');
+        pauseIcon.classList.add('hidden');
+      }
+
+      // Highlight active track card
+      document.querySelectorAll('[id^="card-"]').forEach(el => el.classList.remove('track-card-active'));
+      document.querySelectorAll('[id^="playbtn-"] .play-label').forEach(el => el.textContent = '▶ Play Part');
+
+      const activeCard = document.getElementById(`card-${activeTrack.id}`);
+      if (activeCard) activeCard.classList.add('track-card-active');
+
+      const activeBtnLabel = document.querySelector(`#playbtn-${activeTrack.id} .play-label`);
+      if (activeBtnLabel) {
+        activeBtnLabel.textContent = isPlaying ? '❚❚ Stop Part' : '▶ Play Part';
+      }
+    }
+
+    document.getElementById('dockPlayBtn').addEventListener('click', () => {
+      playSpecialPart(activeAlbum.id, activeTrack.id);
+    });
+
+    document.getElementById('dockDownloadWavBtn').addEventListener('click', () => {
+      downloadTrackWav(activeAlbum.id, activeTrack.id);
+    });
+
+    /**
+     * 5. "THE BOAT" (SBS) INSPIRED ATMOSPHERIC CANVAS & REAL-TIME AUDIO VISUALIZER
+     * Renders organic ink-wash brush currents, reactive floating ash/pigment particles,
+     * and live frequency waves tied to both scroll depth and Web Audio output.
+     */
+    const atmoCanvas = document.getElementById('atmosphereCanvas');
+    const atmoCtx = atmoCanvas.getContext('2d');
+    const dockCanvas = document.getElementById('dockVisualizer');
+    const dockCtx = dockCanvas.getContext('2d');
+
+    let currentAccent = '#C83E37';
+    let scrollYProgress = 0;
+
+    // Floating organic ink/pigment motes
+    const particles = Array.from({ length: 48 }, (_, i) => ({
+      x: Math.random(),
+      y: Math.random(),
+      r: 1.5 + Math.random() * 4.5,
+      vx: (Math.random() - 0.5) * 0.0004,
+      vy: -0.0002 - Math.random() * 0.0005,
+      phase: Math.random() * Math.PI * 2
+    }));
+
+    function resizeCanvases() {
+      atmoCanvas.width = window.innerWidth;
+      atmoCanvas.height = window.innerHeight;
+      if (dockCanvas.parentElement) {
+        dockCanvas.width = dockCanvas.parentElement.clientWidth;
+        dockCanvas.height = dockCanvas.parentElement.clientHeight;
+      }
+    }
+    window.addEventListener('resize', resizeCanvases);
+    resizeCanvases();
+
+    function hexToRgba(hex, alpha) {
+      const clean = hex.replace('#', '');
+      const num = parseInt(clean, 16);
+      const r = (num >> 16) & 255;
+      const g = (num >> 8) & 255;
+      const b = num & 255;
+      return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+    }
+
+    function renderVisualLoop(timestamp) {
+      const t = timestamp * 0.001;
+      const w = atmoCanvas.width;
+      const h = atmoCanvas.height;
+
+      atmoCtx.clearRect(0, 0, w, h);
+
+      // Extract real-time audio energy if playing
+      let audioEnergy = 0;
+      let freqData = null;
+      if (analyserNode && isPlaying) {
+        freqData = new Uint8Array(analyserNode.frequencyBinCount);
+        analyserNode.getByteFrequencyData(freqData);
+        let sum = 0;
+        for (let i = 0; i < 32; i++) sum += freqData[i];
+        audioEnergy = sum / (32 * 255);
+      }
+
+      // 1. Atmospheric ink-wash brush ribbons ("The Boat" SBS fluid scrollytelling feel)
+      const ribbonColor = isPlaying ? activeAlbum.accent : currentAccent;
+      for (let layer = 0; layer < 3; layer++) {
+        atmoCtx.beginPath();
+        const baseY = h * (0.28 + layer * 0.24) - scrollYProgress * 90 * (layer + 1);
+        atmoCtx.moveTo(0, baseY);
+
+        for (let x = 0; x <= w; x += 40) {
+          const wave = Math.sin(x * 0.003 + t * (0.4 + layer * 0.15) + layer) * (28 + audioEnergy * 75);
+          const ripple = Math.cos(x * 0.007 - t * 0.3) * 14;
+          atmoCtx.lineTo(x, baseY + wave + ripple);
+        }
+
+        atmoCtx.strokeStyle = hexToRgba(ribbonColor, 0.06 + audioEnergy * 0.12);
+        atmoCtx.lineWidth = 18 + layer * 14 + audioEnergy * 24;
+        atmoCtx.lineCap = 'round';
+        atmoCtx.stroke();
+      }
+
+      // 2. Reactive floating pigment / ash particles
+      particles.forEach((p, idx) => {
+        p.x += p.vx + Math.sin(t + p.phase) * 0.0002;
+        p.y += p.vy * (1 + audioEnergy * 4);
+        if (p.y < -0.05) p.y = 1.05;
+        if (p.x < -0.05) p.x = 1.05;
+        if (p.x > 1.05) p.x = -0.05;
+
+        const px = p.x * w;
+        const py = p.y * h;
+        const radius = p.r * (1 + audioEnergy * 1.8);
+
+        atmoCtx.beginPath();
+        atmoCtx.arc(px, py, radius, 0, Math.PI * 2);
+        atmoCtx.fillStyle = hexToRgba(ribbonColor, idx % 3 === 0 ? 0.22 : 0.11);
+        atmoCtx.fill();
+      });
+
+      // 3. Bottom Dock Real-Time Frequency / Oscilloscope Bars
+      const dw = dockCanvas.width;
+      const dh = dockCanvas.height;
+      dockCtx.clearRect(0, 0, dw, dh);
+
+      const barCount = 48;
+      const barWidth = dw / barCount;
+      for (let i = 0; i < barCount; i++) {
+        let val = 0.08 + Math.sin(t * 2 + i * 0.3) * 0.04;
+        if (freqData && isPlaying) {
+          val = Math.max(0.08, freqData[i] / 255);
+        }
+        const barH = val * (dh * 0.82);
+        dockCtx.fillStyle = hexToRgba(activeAlbum.accent, isPlaying ? 0.78 : 0.32);
+        dockCtx.fillRect(i * barWidth + 1, (dh - barH) / 2, Math.max(2, barWidth - 2), barH);
+      }
+
+      requestAnimationFrame(renderVisualLoop);
+    }
+
+    /**
+     * 6. SCROLLYTELLING TRIGGERS, CHAPTER ACCENTS & AUTO-STORY MODE
+     */
+    const revealObserver = new IntersectionObserver((entries) => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('in-view');
+        }
+      });
+    }, { threshold: 0.12 });
+
+    document.querySelectorAll('.story-reveal').forEach(el => revealObserver.observe(el));
+
+    const chapterObserver = new IntersectionObserver((entries) => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          const accent = entry.target.getAttribute('data-accent');
+          const chapter = entry.target.getAttribute('data-chapter');
+          if (accent) {
+            currentAccent = accent;
+            document.getElementById('headerDot').style.backgroundColor = accent;
+            document.getElementById('scrollProgressBar').style.backgroundColor = accent;
+          }
+          // Update side rail active state
+          document.querySelectorAll('.rail-dot span:last-child').forEach(dot => {
+            dot.style.backgroundColor = 'transparent';
+            dot.style.transform = 'scale(1)';
+          });
+          const activeDot = document.querySelector(`.rail-dot[data-rail="${chapter}"] span:last-child`);
+          if (activeDot) {
+            activeDot.style.backgroundColor = accent;
+            activeDot.style.transform = 'scale(1.35)';
+          }
+        }
+      });
+    }, { threshold: 0.35 });
+
+    document.querySelectorAll('section[data-chapter]').forEach(sec => chapterObserver.observe(sec));
+
+    window.addEventListener('scroll', () => {
+      const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
+      scrollYProgress = maxScroll > 0 ? window.scrollY / maxScroll : 0;
+      document.getElementById('scrollProgressBar').style.width = `${(scrollYProgress * 100).toFixed(1)}%`;
+    }, { passive: true });
+
+    // Auto-Scroll Story Mode (Inspired by SBS "The Boat")
+    let autoScrollActive = false;
+    let autoScrollRaf = null;
+
+    function toggleAutoScroll() {
+      autoScrollActive = !autoScrollActive;
+      const icon = document.getElementById('autoScrollIcon');
+      const label = document.getElementById('autoScrollLabel');
+
+      if (autoScrollActive) {
+        icon.classList.remove('bg-neutral-400');
+        icon.classList.add('bg-[#C83E37]', 'animate-ping');
+        label.textContent = 'AUTO-STORY: ON';
+        showToast('Auto-Story Drift engaged — scroll manually anytime to pause');
+
+        const step = () => {
+          if (!autoScrollActive) return;
+          window.scrollBy(0, 0.85);
+          if ((window.innerHeight + window.scrollY) >= document.body.offsetHeight - 4) {
+            autoScrollActive = false;
+            toggleAutoScrollUI(false);
+            return;
+          }
+          autoScrollRaf = requestAnimationFrame(step);
+        };
+        autoScrollRaf = requestAnimationFrame(step);
+      } else {
+        toggleAutoScrollUI(false);
+      }
+    }
+
+    function toggleAutoScrollUI(state) {
+      autoScrollActive = state;
+      const icon = document.getElementById('autoScrollIcon');
+      const label = document.getElementById('autoScrollLabel');
+      icon.classList.add('bg-neutral-400');
+      icon.classList.remove('bg-[#C83E37]', 'animate-ping');
+      label.textContent = 'AUTO-STORY: OFF';
+      if (autoScrollRaf) cancelAnimationFrame(autoScrollRaf);
+    }
+
+    document.getElementById('autoScrollBtn').addEventListener('click', toggleAutoScroll);
+    document.getElementById('heroAutoStoryBtn').addEventListener('click', () => {
+      if (!autoScrollActive) toggleAutoScroll();
+    });
+
+    // Pause auto-scroll gracefully if user manually wheels or touches
+    window.addEventListener('wheel', () => { if (autoScrollActive) toggleAutoScrollUI(false); }, { passive: true });
+    window.addEventListener('touchmove', () => { if (autoScrollActive) toggleAutoScrollUI(false); }, { passive: true });
+
+    // Light / Dark Mode Toggle (Defaults to crisp Light Mode)
+    document.getElementById('themeToggleBtn').addEventListener('click', () => {
+      document.documentElement.classList.toggle('dark');
+      const isDark = document.documentElement.classList.contains('dark');
+      showToast(isDark ? 'Switched to Dark Studio Mode' : 'Switched to Archival Light Paper');
+    });
+
+    // Clean non-blocking Toast Feedback
+    function showToast(message) {
+      const container = document.getElementById('toastContainer');
+      const toast = document.createElement('div');
+      toast.className = 'px-4 py-2.5 rounded-xl bg-[#141414] text-[#F7F6F2] dark:bg-[#F2F0EA] dark:text-[#111113] font-mono text-xs shadow-lg border border-white/10 transition-all duration-300 opacity-0 translate-y-2';
+      toast.textContent = message;
+      container.appendChild(toast);
+      requestAnimationFrame(() => {
+        toast.classList.remove('opacity-0', 'translate-y-2');
+      });
+      setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => toast.remove(), 300);
+      }, 2800);
+    }
+
+    // Initialize everything cleanly on load
+    window.addEventListener('DOMContentLoaded', () => {
+      renderAllAlbumCovers();
+      renderTrackLists();
+      updatePlaybackUI();
+      requestAnimationFrame(renderVisualLoop);
+    });
+  </script>
+</body>
+</html>
